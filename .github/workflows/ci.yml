@@ -24,11 +24,11 @@ jobs:
         run: |
           set -e
           falhas=0
-          for f in $(git ls-files '*.pas' '*.dpr'); do
+          while IFS= read -r -d '' f; do
             if [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')" != "efbbbf" ]; then
               echo "Sem BOM UTF-8: $f"; falhas=1
             fi
-          done
+          done < <(git ls-files -z '*.pas' '*.dpr')
           exit $falhas
 
       - name: SQL sem concatenacao de valores
