@@ -13,14 +13,17 @@ type
 
 implementation
 
-var
-  contexto    : TRTTIContext;
-  tipo        : TRttiType;
-  propriedade : TRTTIProperty;
-//  atributo    : TCustomAttribute;
-
 class procedure TValidador.validarClasse(classe: TObject; e: TStrings);
+var
+  Contexto: TRttiContext;
+  Tipo: TRttiType;
+  Propriedade: TRttiProperty;
 begin
+  if Classe = nil then
+    raise EArgumentException.Create('O objeto para validar nao pode ser nil');
+  if e = nil then
+    raise EArgumentNilException.Create('A lista de erros nao pode ser nil');
+
   e.Clear;
   Contexto := TRttiContext.Create;
   Tipo     := Contexto.GetType(classe.ClassType);
