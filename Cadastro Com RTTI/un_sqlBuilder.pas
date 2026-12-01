@@ -41,6 +41,9 @@ class function TSQLBuilder.TipoDe(Classe: TObject): TRttiType;
 var
   Ctx: TRttiContext;
 begin
+  if Classe = nil then
+    raise EArgumentException.Create('O objeto para gerar o SQL nao pode ser nil');
+
   Ctx := TRttiContext.Create;
   Result := Ctx.GetType(Classe.ClassType);
 end;
@@ -72,8 +75,15 @@ begin
 end;
 
 class function TSQLBuilder.NomeColuna(Prop: TRttiProperty): String;
+var
+  Attr: TCustomAttribute;
 begin
-  Result := ACampo(Prop.getAttribute(ACampo)).NomeDB;
+  Attr := Prop.getAttribute(ACampo);
+  if Attr = nil then
+    raise EInvalidOperation.CreateFmt(
+      'Propriedade %s sem atributo [ACampo]', [Prop.Name]);
+
+  Result := ACampo(Attr).NomeDB;
   ValidarIdentificador(Result);
 end;
 
@@ -161,7 +171,13 @@ begin
   Sets := TList<String>.Create;
   try
     for P in Params do
-      Sets.Add(P.Nome + '=:' + P.Nome);
+      // A chave identifica o registro no WHERE; ela nao deve ser alterada no SET.
+      if not SameText(P.Nome, PkNome) then
+        Sets.Add(P.Nome + '=:' + P.Nome);
+
+    if Sets.Count = 0 then
+      raise EInvalidOperation.CreateFmt(
+        'Classe %s nao possui campos para atualizar alem da [APK]', [Tipo.Name]);
 
     Result := Format('UPDATE %s SET %s WHERE %s=:%s;',
       [NomeTabela(Tipo), Juntar(Sets), PkNome, PkNome]);
