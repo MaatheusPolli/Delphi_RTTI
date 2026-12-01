@@ -18,6 +18,8 @@ type
     [Test] procedure PesoZero_GeraErro;
     [Test] procedure ClienteVazio_GeraTresErros;
     [Test] procedure ListaDeErrosEhLimpaAntesDeValidar;
+    [Test] procedure ObjetoNil_LancaErro;
+    [Test] procedure ListaDeErrosNil_LancaErro;
   end;
 
 implementation
@@ -29,6 +31,38 @@ begin
   Result.Nome   := 'Ana';
   Result.Idade  := 30;
   Result.Peso   := 60;
+end;
+
+procedure TTestValidador.ObjetoNil_LancaErro;
+var
+  Erros: TStringList;
+begin
+  Erros := TStringList.Create;
+  try
+    Assert.WillRaise(
+      procedure
+      begin
+        TValidador.validarClasse(nil, Erros);
+      end, EArgumentException);
+  finally
+    Erros.Free;
+  end;
+end;
+
+procedure TTestValidador.ListaDeErrosNil_LancaErro;
+var
+  C: TCliente;
+begin
+  C := ClienteValido;
+  try
+    Assert.WillRaise(
+      procedure
+      begin
+        TValidador.validarClasse(C, nil);
+      end, EArgumentNilException);
+  finally
+    C.Free;
+  end;
 end;
 
 procedure TTestValidador.ClienteValido_NaoTemErros;
