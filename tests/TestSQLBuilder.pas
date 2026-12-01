@@ -27,6 +27,16 @@ type
     property Nome: String read FNome write FNome;
   end;
 
+  // Uma classe com apenas a PK nao pode gerar UPDATE sem campos no SET.
+  [ATabela('SOMENTE_PK')]
+  TSomentePK = class
+  private
+    FCodigo: Integer;
+  public
+    [ACampo('CODIGO'), APK]
+    property Codigo: Integer read FCodigo write FCodigo;
+  end;
+
   [TestFixture]
   TTestSQLBuilder = class
   private
@@ -36,11 +46,13 @@ type
     [Test] procedure Insert_ValorNaoEntraNoTexto;
     [Test] procedure Insert_TentativaDeInjecaoFicaNoParametro;
     [Test] procedure Update_UsaChavePrimariaNoWhere;
+    [Test] procedure Update_NaoAlteraChavePrimaria;
     [Test] procedure Delete_SoTemParametroDaChave;
     [Test] procedure Select_SemCondicao;
     [Test] procedure Select_ComCondicao;
     [Test] procedure NomeTabelaInvalida_LancaErro;
     [Test] procedure SemPK_LancaErroNoDelete;
+    [Test] procedure Update_SomenteComPK_LancaErro;
     [Test] procedure PropriedadeSemACampo_NaoVaiParaOSQL;
   end;
 
@@ -126,6 +138,23 @@ begin
   end;
 end;
 
+procedure TTestSQLBuilder.Update_NaoAlteraChavePrimaria;
+var
+  C: TCliente;
+  Params: TParametrosSQL;
+  SQL: String;
+begin
+  C := ClienteExemplo;
+  try
+    SQL := TSQLBuilder.Update(C, Params);
+    Assert.IsFalse(SQL.Contains('SET CODIGO=:CODIGO'),
+      'a PK deve ser usada somente no WHERE');
+    Assert.AreEqual(4, Length(Params));
+  finally
+    C.Free;
+  end;
+end;
+
 procedure TTestSQLBuilder.Delete_SoTemParametroDaChave;
 var
   C: TCliente;
@@ -141,6 +170,23 @@ begin
     Assert.AreEqual(5, Params[0].Valor.AsInteger);
   finally
     C.Free;
+  end;
+end;
+
+procedure TTestSQLBuilder.Update_SomenteComPK_LancaErro;
+var
+  Obj: TSomentePK;
+  Params: TParametrosSQL;
+begin
+  Obj := TSomentePK.Create;
+  try
+    Assert.WillRaise(
+      procedure
+      begin
+        TSQLBuilder.Update(Obj, Params);
+      end, EInvalidOperation);
+  finally
+    Obj.Free;
   end;
 end;
 
