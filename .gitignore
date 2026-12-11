@@ -19,3 +19,6 @@ Win64/
 config.ini
 docs/post-linkedin.md
 docs/post-rascunho.md
+
+# Documentação interna: não versionar
+docs/
