@@ -10,7 +10,8 @@ uses
   DUnitX.TestFramework,
   DUnitX.Loggers.Console,
   TestSQLBuilder in 'TestSQLBuilder.pas',
-  TestValidador in 'TestValidador.pas';
+  TestValidador in 'TestValidador.pas',
+  TestPersistencia in 'TestPersistencia.pas';
 
 var
   runner: ITestRunner;

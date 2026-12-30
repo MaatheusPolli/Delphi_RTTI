@@ -58,7 +58,7 @@ Delphi (VCL), RTTI (`System.Rtti`), FireDAC e MySQL.
 
 ## Testes
 
-Suíte DUnitX em `tests/` (geração de SQL e validador). Compile `tests/Tests.dpr` com `Cadastro Com RTTI` no Search Path.
+Suíte DUnitX em `tests/` (geração de SQL, validador e persistência). Compile `tests/Tests.dpr` com `Cadastro Com RTTI` no Search Path. Os testes de persistência usam o SQLite em memória do FireDAC, sem precisar de MySQL.
 
 ## Licença
 

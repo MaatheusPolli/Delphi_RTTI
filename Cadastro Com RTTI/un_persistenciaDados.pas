@@ -26,7 +26,13 @@ type
     procedure Insert(Obj: T);
     procedure Edit(Obj: T);
     procedure Delete(Obj: T);
-    // Lista e criada se for nil, senao e limpa e preenchida.
+    // Libera os objetos da lista e a esvazia. Se a lista for um TObjectList
+    // dono dos objetos, quem libera e ela mesma.
+    class procedure EsvaziarLista(Lista: TList<T>); static;
+
+    // Lista e criada se for nil, senao e esvaziada e preenchida.
+    // A lista passa a ser dona dos objetos: os anteriores sao liberados na
+    // recarga, e quem chama libera os atuais (EsvaziarLista) antes da lista.
     // Condicao e um trecho de WHERE escrito pelo desenvolvedor.
     procedure GetListDaBase(var Lista: TList<T>; const Condicao: String = '');
   end;
@@ -119,15 +125,27 @@ begin
   end;
 end;
 
+class procedure TPersistencia<T>.EsvaziarLista(Lista: TList<T>);
+var
+  Obj: T;
+begin
+  if Lista = nil then
+    Exit;
+
+  if not ((Lista is TObjectList<T>) and TObjectList<T>(Lista).OwnsObjects) then
+    for Obj in Lista do
+      Obj.Free;
+
+  Lista.Clear;
+end;
+
 procedure TPersistencia<T>.GetListDaBase(var Lista: TList<T>; const Condicao: String);
 var
   Modelo, Obj: T;
   SQL: String;
 begin
   if Lista = nil then
-    Lista := TList<T>.Create
-  else
-    Lista.Clear;
+    Lista := TList<T>.Create;
 
   // Instancia so para o SQL conhecer tabela e colunas pelos atributos
   Modelo := T.Create;
@@ -141,11 +159,15 @@ begin
   FQuery.SQL.Text := SQL;
   FQuery.Open;
   try
+    // So esvazia depois do Open: se a consulta falhar, a lista continua valida
+    EsvaziarLista(Lista);
+
     while not FQuery.Eof do
     begin
+      // Entra na lista antes de preencher: nao vaza se o preenchimento falhar
       Obj := T.Create;
-      PreencheObjeto(FQuery, Obj);
       Lista.Add(Obj);
+      PreencheObjeto(FQuery, Obj);
       FQuery.Next;
     end;
   finally

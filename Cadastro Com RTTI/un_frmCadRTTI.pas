@@ -44,13 +44,14 @@ type
     procedure StringGridSelectCell(Sender: TObject; ACol, ARow: Integer;
       var CanSelect: Boolean);
     procedure btnNovoClick(Sender: TObject);
+    // Ligado no .dfm (OnDestroy): precisa ser published para o streaming achar
+    procedure FormDestroy(Sender: TObject);
   private
     FEditando : Boolean;
     //Lista declarada na Unit do Cliente
     FClientes : TClientes;
 
     TDados   : TPersistencia<TCliente>;
-    procedure FormDestroy(Sender: TObject);
     procedure atualizaGrid(selRow: integer  = 1);
     function  getRegistroFromClienteList(LinhaGrid: Integer): TCliente;
     procedure LimparTela;
@@ -74,10 +75,9 @@ procedure Tfrm_principal_cadRTTI.btnSalvarClick(Sender: TObject);
 var
   Cliente :  TCliente;
 begin
-  try
-    //Obtenho Classe do Form passados
-    Cliente := TCliente.Create;
-
+  //Obtenho Classe do Form passados
+  Cliente := TCliente.Create;
+  try try
     if Peso.Text = '' then
       Cliente.Peso  := 0;
 
@@ -104,6 +104,9 @@ begin
     LimparTela;
   except
     ShowMessage('Não foi possível Gravar...');
+  end;
+  finally
+    //O objeto da tela nao entra na lista (ela e recarregada do banco)
     Cliente.Free;
   end;
 end;
@@ -150,13 +153,10 @@ begin
 end;
 
 procedure Tfrm_principal_cadRTTI.FormDestroy(Sender: TObject);
-var
-  c: TCliente;
 begin
   TDados.Free;
   //A lista e dona dos objetos clientes: libera cada um antes da lista
-  for c in FClientes do
-    c.Free;
+  TPersistencia<TCliente>.EsvaziarLista(FClientes);
   FClientes.Free;
 end;
 
@@ -175,8 +175,7 @@ end;
 function Tfrm_principal_cadRTTI.getRegistroFromClienteList(
   LinhaGrid: Integer): TCliente;
 begin
-  Result := TCliente.Create;
-  //Cast para obter o objeto da linha selecionda
+  //Cast para obter o objeto da linha selecionda (nil se a linha nao tiver objeto)
   Result := TCliente(stringGrid.Objects[0, LinhaGrid]);
 end;
 
@@ -187,6 +186,8 @@ var
 begin
   i := StringGrid.Row;
   c := GetRegistroFromClienteList(i);
+  if c = nil then
+    Exit;
 
   TDados.Delete(c);
   //Remove da lista de Objetos
@@ -212,7 +213,12 @@ end;
 procedure Tfrm_principal_cadRTTI.btnEditarClick(Sender: TObject);
 begin
   FEditando := True;
-  btnSalvarClick(Sender);
+  try
+    btnSalvarClick(Sender);
+  finally
+    //Sem isto, o proximo "Salvar" de um cliente novo faria UPDATE
+    FEditando := False;
+  end;
 
   Nome.SetFocus;
   Nome.SelectAll;
@@ -222,12 +228,14 @@ procedure Tfrm_principal_cadRTTI.atualizaGrid(selRow: integer);
 var
   c: TCliente;
 begin
-  StringGrid.RowCount := Clientes.Count+1;
-
+  //Limpa antes de mudar o RowCount: as linhas antigas apontam para objetos
+  //ja liberados e a mudanca de tamanho pode disparar o OnSelectCell
   StringGrid.Cols[0].Clear;
   StringGrid.Cols[1].Clear;
   StringGrid.Cols[2].Clear;
   StringGrid.Cols[3].Clear;
+
+  StringGrid.RowCount := Clientes.Count+1;
 
   //Titulos Colunas
   StringGrid.Rows[0].Add('Código');
@@ -251,7 +259,7 @@ begin
   StringGrid.Row := selRow;
 
   //Obter Objetos em tela, p alimentar os edits e usar no EDITAR
-  if FClientes.Count > 0 then         //GET PARA RETORNAR O OBJETO DA LINHA SELECIONADA
+  if getRegistroFromClienteList(selRow) <> nil then  //GET PARA RETORNAR O OBJETO DA LINHA SELECIONADA
     TFuncoes.setFormFromClasse(Self, getRegistroFromClienteList(selRow));
 end;
 
@@ -278,7 +286,7 @@ procedure Tfrm_principal_cadRTTI.StringGridSelectCell(Sender: TObject; ACol,
   ARow: Integer; var CanSelect: Boolean);
 begin
   //Obter Objetos em tela, p alimentar os edits e usar no EDITAR
-  if ARow > 0 then         //GET PARA RETORNAR O OBJETO DA LINHA SELECIONADA
+  if (ARow > 0) and (getRegistroFromClienteList(ARow) <> nil) then  //GET PARA RETORNAR O OBJETO DA LINHA SELECIONADA
     TFuncoes.setFormFromClasse(Self, getRegistroFromClienteList(ARow));
 
    ControleDeBotoes(True);
